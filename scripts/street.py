@@ -11,6 +11,7 @@ Draws a street in Islamabad as it is right now, as an animated SVG.
 Try any moment without the internet:
     python scripts/street.py --time 2026-07-20T19:15 --weather rain --pushed yes --total 500
 
+It also asks signs.py to draw the signs below the street, next to the output file.
 Standard library only, so there is nothing to install.
 """
 import argparse
@@ -20,6 +21,8 @@ import math
 import os
 import random
 import urllib.request
+
+import signs
 
 W, H, GROUND = 900, 420, 340
 PKT = dt.timezone(dt.timedelta(hours=5))
@@ -112,20 +115,29 @@ def sky_at(m, sunrise, sunset):
     return list(night)
 
 
+def gloominess(code, cloud):
+    return {"overcast": .45, "foggy": .95, "drizzle": .6, "rain": .75,
+            "thunderstorm": .9, "snow": .5}.get(describe(code), cloud / 100 * .25)
+
+
+def lamps_on(now, weather):
+    """The street lamps' light sensor."""
+    light = sky_at(minutes(now), weather["sunrise"], weather["sunset"])[3]
+    return light * (1 - gloominess(weather["code"], weather["cloud"]) * .35) < .6
+
+
 # ---------- the drawing ----------
 def build_svg(now, weather, pushed, total):
     m, code, cloud = minutes(now), weather["code"], weather["cloud"]
     sunrise, sunset = weather["sunrise"], weather["sunset"]
     words = describe(code)
     wet = words in ("drizzle", "rain", "thunderstorm")
-    gloom = {"overcast": .45, "foggy": .95, "drizzle": .6, "rain": .75,
-             "thunderstorm": .9, "snow": .5}.get(words, cloud / 100 * .25)
-
     top, mid, low, light = sky_at(m, sunrise, sunset)
+    gloom = gloominess(code, cloud)
     grey = mix("#10131f", "#9aa6b2", light)
     top, mid, low = (mix(c, grey, gloom * .85) for c in (top, mid, low))
     light *= 1 - gloom * .35
-    lamps = light < .6
+    lamps = lamps_on(now, weather)
     rnd = random.Random(7)                              # fixed: the street itself never changes
     people = random.Random(now.date().toordinal())      # daily: which neighbours are up late
 
@@ -436,6 +448,7 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(svg)
+    signs.draw_all(os.path.dirname(os.path.abspath(args.out)), lamps_on(now, weather))
     print(f"{args.out}: {now:%H:%M}, {describe(weather['code'])}, window {'lit' if pushed else 'dark'}")
 
 
