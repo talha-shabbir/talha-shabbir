@@ -34,7 +34,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --orphan output
-          cp "$RUNNER_TEMP"/street/*.svg .
-          git add ./*.svg
+          cp "$RUNNER_TEMP/street/street.svg" street.svg
+          git add street.svg
           git commit -m "The street right now"
           git push --force origin output
