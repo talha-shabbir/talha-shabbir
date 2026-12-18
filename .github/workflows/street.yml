@@ -1,0 +1,40 @@
+# Redraws the street twice an hour. The picture lives on its own "output" branch, which is
+# replaced each time, so main's history stays clean.
+name: Redraw the street
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: street
+  cancel-in-progress: true
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draw
+        run: python3 scripts/street.py --out "$RUNNER_TEMP/street/street.svg"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_USER: ${{ github.repository_owner }}
+
+      - name: Publish to the output branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan output
+          cp "$RUNNER_TEMP/street/street.svg" street.svg
+          git add street.svg
+          git commit -m "The street right now"
+          git push --force origin output
