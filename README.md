@@ -1,8 +1,8 @@
-<a href="scripts/street.py"><img src="https://raw.githubusercontent.com/talha-shabbir/talha-shabbir/output/street.svg" width="100%" alt="An illustrated street in Islamabad, drawn to match the current time and weather there"></a>
+<a href="scripts/street.py"><img src="https://raw.githubusercontent.com/talha-shabbir/talha-shabbir/output/street.svg" width="100%" alt="An illustrated street in Islamabad, drawn from the real sky and weather there"></a>
 
 <h3><picture><source media="(prefers-color-scheme: dark)" srcset="assets/name-dark.svg"><img src="assets/name-light.svg" alt="Talha Shabbir"></picture></h3>
 
-I build web and mobile apps from Islamabad. This is my street, right now: real sky, real weather, real moon. If the window on the top floor is lit, I've pushed code today.
+I build web and mobile apps from Islamabad. This is my street, drawn from the city's real sky, weather and moon.
 
 <h3><picture><source media="(prefers-color-scheme: dark)" srcset="assets/built-dark.svg"><img src="assets/built-light.svg" alt="Things I've built"></picture></h3>
 

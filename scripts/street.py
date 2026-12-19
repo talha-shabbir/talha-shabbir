@@ -6,10 +6,9 @@ Draws a street in Islamabad as it is right now, as an animated SVG.
   - clouds, rain and fog come from Open-Meteo (no API key needed)
   - the street lamps switch on when it gets dark or gloomy
   - the big window on the top floor is lit if I pushed code today
-  - the rooftop billboard shows my GitHub contributions over the past year
 
 Try any moment without the internet:
-    python scripts/street.py --time 2026-07-20T19:15 --weather rain --pushed yes --total 500
+    python scripts/street.py --time 2026-07-20T19:15 --weather rain --pushed yes
 
 Standard library only, so there is nothing to install.
 """
@@ -49,12 +48,11 @@ def fetch_weather():
     }
 
 
-def fetch_github(user, token, now):
-    """Returns (did I commit today, Pakistan time; contributions over the past year)."""
+def fetch_pushed(user, token, now):
+    """Did I commit today, Pakistan time?"""
     query = """query($u:String!,$f:DateTime!,$t:DateTime!){user(login:$u){
       today:contributionsCollection(from:$f,to:$t){commitContributionsByRepository(maxRepositories:100){
-        contributions{totalCount}}}
-      year:contributionsCollection{contributionCalendar{totalContributions}}}}"""
+        contributions{totalCount}}}}}"""
     day = now.date().isoformat()
     variables = {"u": user, "f": f"{day}T00:00:00Z", "t": f"{day}T23:59:59Z"}
     data = get_json(urllib.request.Request(
@@ -63,9 +61,9 @@ def fetch_github(user, token, now):
         headers={"Authorization": f"bearer {token}", "Content-Type": "application/json"}))
     if data.get("errors"):
         raise RuntimeError(data["errors"])
-    me = data["data"]["user"]
-    commits = sum(r["contributions"]["totalCount"] for r in me["today"]["commitContributionsByRepository"])
-    return commits > 0, me["year"]["contributionCalendar"]["totalContributions"]
+    today = data["data"]["user"]["today"]
+    commits = sum(r["contributions"]["totalCount"] for r in today["commitContributionsByRepository"])
+    return commits > 0
 
 
 # ---------- colour and time helpers ----------
@@ -113,7 +111,7 @@ def sky_at(m, sunrise, sunset):
 
 
 # ---------- the drawing ----------
-def build_svg(now, weather, pushed, total):
+def build_svg(now, weather, pushed):
     m, code, cloud = minutes(now), weather["code"], weather["cloud"]
     sunrise, sunset = weather["sunrise"], weather["sunset"]
     words = describe(code)
@@ -296,15 +294,6 @@ def build_svg(now, weather, pushed, total):
     window(798, 282)
     add(f'<rect x="768" y="296" width="22" height="44" fill="{c("#3f5d52")}"/>')
 
-    # rooftop billboard
-    add(f'<path d="M742,198 V180 M814,198 V180 M742,198 L756,180 M814,198 L800,180" stroke="{c("#5b6068")}" stroke-width="3"/>')
-    if lamps:
-        add('<rect x="724" y="128" width="108" height="54" fill="#ffe2a0" opacity=".4" filter="url(#soft)"/>')
-    paper, ink = ("#fff3d1", "#2b2233") if lamps else (c("#fbf5e6"), c("#2b2233"))
-    add(f'<rect x="724" y="128" width="108" height="54" rx="3" fill="{paper}" stroke="{c("#5b6068")}" stroke-width="3"/>'
-        f'<g fill="{ink}" text-anchor="middle"><text x="778" y="153" font-size="23" font-weight="800">{total:,}</text>'
-        f'<text x="778" y="165" font-size="9" font-weight="600">contributions</text><text x="778" y="175" font-size="8.5">in the past year</text></g>')
-
     # --- a cat on the dhaba roof, keeping an eye on things
     add(f'<g fill="{c("#2a2430")}"><path class="tail" d="M421,258 q13,-2 10,-15" fill="none" stroke="{c("#2a2430")}" stroke-width="3.5" stroke-linecap="round"/>'
         f'<ellipse cx="413" cy="250" rx="8" ry="8.5"/><circle cx="406" cy="239" r="6"/><path d="M401,236 l0,-8 l5,4 l5,-4 l0,8 Z"/></g>')
@@ -366,7 +355,7 @@ def build_svg(now, weather, pushed, total):
         for y, o, d in ((150, .5, 50), (235, .6, 38), (320, .45, 60)):
             add(f'<rect class="fog" style="animation-duration:{d}s" x="-120" y="{y}" width="{W + 240}" height="80" fill="{mix("#4a5268", "#eef1f2", light)}" opacity="{o}" filter="url(#soft)"/>')
 
-    label = f"A street in Islamabad, {words}. The developer's window is {'lit' if pushed else 'dark'}. A billboard reads {total:,} contributions in the past year."
+    label = f"A street in Islamabad, {words}. The developer's window is {'lit' if pushed else 'dark'}."
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{label}">
 <title>{label}</title>
 <defs>
@@ -406,7 +395,6 @@ def main():
     p.add_argument("--time", help="pretend it is this moment in Islamabad, e.g. 2026-07-20T19:15")
     p.add_argument("--weather", choices=PRESETS, help="pretend the weather is this")
     p.add_argument("--pushed", choices=("yes", "no"), help="pretend I did or did not push code today")
-    p.add_argument("--total", type=int, help="pretend I have this many contributions")
     args = p.parse_args()
 
     now = dt.datetime.fromisoformat(args.time).replace(tzinfo=PKT) if args.time else dt.datetime.now(PKT)
@@ -417,13 +405,12 @@ def main():
         weather = {"code": code, "cloud": cloud, "sunrise": 365 - swing, "sunset": 1085 + swing}
     else:
         weather = fetch_weather()
-    pushed, total = args.pushed == "yes", args.total
-    if args.pushed is None or total is None:
-        live_pushed, live_total = fetch_github(os.environ["GH_USER"], os.environ["GH_TOKEN"], now)
-        pushed = live_pushed if args.pushed is None else pushed
-        total = live_total if total is None else total
+    if args.pushed:
+        pushed = args.pushed == "yes"
+    else:
+        pushed = fetch_pushed(os.environ["GH_USER"], os.environ["GH_TOKEN"], now)
 
-    svg = build_svg(now, weather, pushed, total)
+    svg = build_svg(now, weather, pushed)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(svg)
