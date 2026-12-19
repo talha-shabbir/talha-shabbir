@@ -3,7 +3,7 @@
 Draws a street in Islamabad as it is right now, as an animated SVG.
 
   - the sky, sun and moon follow the real time, sunrise and sunset
-  - clouds, rain, fog and temperature come from Open-Meteo (no API key needed)
+  - clouds, rain and fog come from Open-Meteo (no API key needed)
   - the street lamps switch on when it gets dark or gloomy
   - the big window on the top floor is lit if I pushed code today
   - the rooftop billboard shows my GitHub contributions over the past year
@@ -25,7 +25,7 @@ W, H, GROUND = 900, 420, 340
 PKT = dt.timezone(dt.timedelta(hours=5))
 WEATHER_URL = (
     "https://api.open-meteo.com/v1/forecast?latitude=33.68&longitude=73.05"
-    "&current=temperature_2m,weather_code,cloud_cover"
+    "&current=weather_code,cloud_cover"
     "&daily=sunrise,sunset&timezone=Asia%2FKarachi&forecast_days=1"
 )
 # name -> (WMO weather code, cloud cover %), for --weather
@@ -43,7 +43,7 @@ def fetch_weather():
     data = get_json(WEATHER_URL)
     now, day = data["current"], data["daily"]
     return {
-        "code": now["weather_code"], "cloud": now["cloud_cover"], "temp": now["temperature_2m"],
+        "code": now["weather_code"], "cloud": now["cloud_cover"],
         "sunrise": minutes(dt.datetime.fromisoformat(day["sunrise"][0])),
         "sunset": minutes(dt.datetime.fromisoformat(day["sunset"][0])),
     }
@@ -366,16 +366,7 @@ def build_svg(now, weather, pushed, total):
         for y, o, d in ((150, .5, 50), (235, .6, 38), (320, .45, 60)):
             add(f'<rect class="fog" style="animation-duration:{d}s" x="-120" y="{y}" width="{W + 240}" height="80" fill="{mix("#4a5268", "#eef1f2", light)}" opacity="{o}" filter="url(#soft)"/>')
 
-    # --- road sign with the live readings
-    clock = now.strftime("%I:%M %p").lstrip("0").lower()
-    reading = words if weather["temp"] is None else f'{round(weather["temp"])}°C, {words}'
-    board = mix(c("#0d6b45"), "#0d6b45", .75)
-    add(f'<path d="M46,344 V300 M148,344 V300" stroke="{c("#9aa0a6")}" stroke-width="4"/>'
-        f'<rect x="18" y="268" width="158" height="58" rx="5" fill="{board}" stroke="#f4f7f2" stroke-width="2"/>'
-        f'<g fill="#ffffff" class="board"><text x="28" y="284" font-size="10" letter-spacing="2">ISLAMABAD</text>'
-        f'<text x="28" y="304" font-size="19" font-weight="700">{clock}</text><text x="28" y="319" font-size="11.5">{reading}</text></g>')
-
-    label = f"A street in Islamabad at {clock}, {reading}. The developer's window is {'lit' if pushed else 'dark'}. A billboard reads {total:,} contributions in the past year."
+    label = f"A street in Islamabad, {words}. The developer's window is {'lit' if pushed else 'dark'}. A billboard reads {total:,} contributions in the past year."
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{label}">
 <title>{label}</title>
 <defs>
@@ -423,7 +414,7 @@ def main():
         code, cloud = PRESETS[args.weather]
         # good enough sunrise and sunset for a preview: long days in June, short ones in December
         swing = 65 * math.cos(2 * math.pi * (now.timetuple().tm_yday - 172) / 365)
-        weather = {"code": code, "cloud": cloud, "temp": None, "sunrise": 365 - swing, "sunset": 1085 + swing}
+        weather = {"code": code, "cloud": cloud, "sunrise": 365 - swing, "sunset": 1085 + swing}
     else:
         weather = fetch_weather()
     pushed, total = args.pushed == "yes", args.total
