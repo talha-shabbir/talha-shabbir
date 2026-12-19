@@ -2,7 +2,7 @@
 
 <h3><picture><source media="(prefers-color-scheme: dark)" srcset="assets/name-dark.svg"><img src="assets/name-light.svg" alt="Talha Shabbir"></picture></h3>
 
-I build web and mobile apps from Islamabad. This is my street, drawn from the city's real sky, weather and moon.
+I'm a developer in Islamabad who builds things around what I love: sports, films and Middle-earth.
 
 <h3><picture><source media="(prefers-color-scheme: dark)" srcset="assets/built-dark.svg"><img src="assets/built-light.svg" alt="Things I've built"></picture></h3>
 
