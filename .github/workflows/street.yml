@@ -1,0 +1,71 @@
+# Redraws the room and cards. The pictures live on their own "output" branch, which is replaced
+# each time, so main's history stays clean.
+#
+# GitHub runs schedules late. For a redraw about every 15 minutes, add an environment called
+# "redraw-timer" with a 15 minute wait timer, then set the repository variable FAST_REDRAW to "on".
+# Each run then starts the next one, and the schedule only restarts the chain if it stops.
+name: Redraw the profile
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: draw
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draw
+        run: python3 scripts/draw.py --out "$RUNNER_TEMP/pictures"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_USER: ${{ github.repository_owner }}
+
+      - name: Publish to the output branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan output
+          cp "$RUNNER_TEMP"/pictures/*.svg .
+          git add -- *.svg
+          git commit -m "The room right now"
+          git push --force origin output
+
+  next:
+    needs: draw
+    if: always() && vars.FAST_REDRAW == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: redraw-timer
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next redraw
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # only the newest run carries on, so there is never more than one chain
+          newest=$(gh run list --workflow street.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ "$newest" != "$GITHUB_RUN_ID" ]; then
+            echo "Run $newest is newer and will carry on."
+            exit 0
+          fi
+          # without the wait timer this would loop non-stop, so check that time has really passed
+          began=$(gh run view "$GITHUB_RUN_ID" --json createdAt --jq '.createdAt | fromdateiso8601')
+          if [ $(( $(date +%s) - began )) -lt 600 ]; then
+            echo "::warning::The redraw-timer environment has no wait timer, so the chain stops here."
+            exit 0
+          fi
+          gh workflow run street.yml --ref main
